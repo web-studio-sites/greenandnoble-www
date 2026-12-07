@@ -28,6 +28,17 @@ async function shrink(file) {
   }
 }
 
+// The Turnstile token Cloudflare adds to the form, waiting for it if the
+// check is still running. Empty if it hasn't arrived after `wait` ms.
+async function turnstileToken(form, wait = 15000) {
+  const read = () => form.querySelector('[name="cf-turnstile-response"]')?.value || '';
+  const start = Date.now();
+  while (!read() && Date.now() - start < wait) {
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return read();
+}
+
 export function initQuoteForm() {
   const form = document.querySelector('[data-quote-form]');
   if (!form) return;
@@ -79,6 +90,15 @@ export function initQuoteForm() {
     }
     submit.disabled = true;
     try {
+      // Turnstile spam check: wait (up to 15 s) for its token, so a quick
+      // visitor's enquiry isn't sent without one and filed as spam.
+      if (form.querySelector('[data-turnstile]')) {
+        const token = await turnstileToken(form);
+        if (!token) {
+          status.textContent = `Sorry, the spam check didn't finish. Please try again, or ${form.dataset.fallback.replace(/^.*?Please /, '').replace(/^./, (c) => c.toLowerCase())}`;
+          return;
+        }
+      }
       const data = new FormData(form);
       if (input && input.files.length) {
         submit.textContent = submit.dataset.sending || 'Sending…';
@@ -100,6 +120,8 @@ export function initQuoteForm() {
     } catch {
       status.textContent = `Sorry, something went wrong sending your enquiry. ${form.dataset.fallback.replace(/^.*?Please/, 'Please')}`;
     } finally {
+      // A token works once: get a fresh one in case the visitor sends again.
+      if (!form.hidden && window.turnstile && form.querySelector('[data-turnstile]')) window.turnstile.reset(form.querySelector('[data-turnstile]'));
       submit.disabled = false;
       submit.textContent = submit.dataset.label;
     }
