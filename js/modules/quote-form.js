@@ -93,9 +93,9 @@ export function initQuoteForm() {
       // Turnstile spam check: wait (up to 15 s) for its token, so a quick
       // visitor's enquiry isn't sent without one and filed as spam.
       if (form.querySelector('[data-turnstile]')) {
-        const token = await turnstileToken(form);
+        const token = await turnstileToken(form, 4000);
         if (!token) {
-          status.textContent = `Sorry, the spam check didn't finish. Please try again, or ${form.dataset.fallback.replace(/^.*?Please /, '').replace(/^./, (c) => c.toLowerCase())}`;
+          status.textContent = `Please tick "Verify you are human" above the button, then send again. If it won't let you, ${form.dataset.fallback.replace(/^.*?Please /, '').replace(/^./, (c) => c.toLowerCase())}`;
           return;
         }
       }
